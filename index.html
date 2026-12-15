@@ -1,282 +1,200 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fish Survival Arcade</title>
+<title>Abyssal Wonders</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #001b35;
-  color: white;
-  font-family: Arial, sans-serif;
-  overflow: hidden;
-}
-canvas {
-  display: block;
-  width: 100vw;
-  height: 100dvh;
-  touch-action: none;
-}
-#hud {
-  position: fixed;
-  top: 15px;
-  left: 15px;
-  right: 15px;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  font-weight: bold;
-  font-size: 16px;
-  text-shadow: 0 2px 5px #001;
-}
-#message {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  background: #001b35bb;
-  text-align: center;
-}
-#message h1 { color: #55e5ff; }
-button {
-  border: 0;
-  border-radius: 25px;
-  padding: 13px 30px;
-  background: #00bfe8;
-  color: #00243a;
-  font-size: 17px;
-  font-weight: bold;
-}
-.hidden { display: none !important; }
+*{box-sizing:border-box}
+body{margin:0;background:#020d22;color:white;font-family:Arial,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+#hud{position:fixed;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;font-size:14px;text-shadow:0 2px 8px #000}
+.panel{background:#071d38bb;border:1px solid #70eaff66;padding:10px 14px;border-radius:14px}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#020b20bb;text-align:center;padding:25px}
+#box{max-width:380px;background:#082344eF;border:1px solid #7cecff66;border-radius:25px;padding:28px;box-shadow:0 0 50px #00cfff33}
+h1{color:#9af4ff;margin:0 0 10px;font-size:30px}
+p{line-height:1.6;color:#d0eaff}
+button{border:0;border-radius:30px;background:linear-gradient(90deg,#16b9d8,#7966ff);color:white;font-size:17px;font-weight:bold;padding:13px 30px}
+.small{font-size:12px;color:#9fc9e8}
 </style>
 </head>
 <body>
-
-<div id="hud">
-  <span>🐟 Score: <span id="score">0</span></span>
-  <span>Size: <span id="size">1</span></span>
-</div>
-
 <canvas id="game"></canvas>
-
-<div id="message">
-  <h1>🐠 Fish Survival Arcade</h1>
-  <p>Eat smaller fish. Avoid bigger predators!</p>
-  <button id="start">START GAME</button>
-  <p>Touch the screen to move your fish.</p>
+<div id="hud">
+ <div class="panel">✦ CRYSTALS: <span id="score">0</span></div>
+ <div class="panel">♡ ENERGY: <span id="life">3</span></div>
 </div>
-
+<div id="overlay">
+ <div id="box">
+  <h1 id="heading">ABYSSAL WONDERS</h1>
+  <p id="message">ออกสำรวจโลกใต้สมุทรลึกลับ<br>เก็บคริสตัลเรืองแสงและหลบหลีกสัตว์ทะเลอันตราย</p>
+  <button id="start">เริ่มสำรวจ</button>
+  <p class="small">ลากนิ้วเพื่อบังคับปลาดาว</p>
+ </div>
+</div>
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const scoreText = document.getElementById("score");
-const sizeText = document.getElementById("size");
-const message = document.getElementById("message");
-const startButton = document.getElementById("start");
-
-let W, H, player, fish, score, running;
-let target = null;
-let lastTime = 0;
-let spawnTimer = 0;
-
-function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth;
-  H = window.innerHeight;
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let W,H,player,crystals,urchins,sharks,bubbles,score,life,running,frame;
+function resize(){
+ W=canvas.width=innerWidth*devicePixelRatio;
+ H=canvas.height=innerHeight*devicePixelRatio;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ W=innerWidth;H=innerHeight;
 }
-window.addEventListener("resize", resize);
-resize();
+addEventListener("resize",resize);resize();
 
-function newFish() {
-  const big = Math.random() < 0.3;
-  const r = big
-    ? 25 + Math.random() * 15
-    : 9 + Math.random() * 12;
-
-  return {
-    x: Math.random() * W,
-    y: Math.random() * H,
-    r,
-    speed: 25 + Math.random() * 65,
-    dir: Math.random() < 0.5 ? -1 : 1,
-    color: big ? "#ef6175" :
-      ["#ffd166", "#54d6e8", "#b68cff", "#ffad60"][Math.floor(Math.random()*4)]
-  };
+let target={x:W/2,y:H/2};
+function reset(){
+ score=0;life=3;frame=0;
+ player={x:W/2,y:H*.65,r:22,inv:0};
+ crystals=[];urchins=[];sharks=[];bubbles=[];
+ for(let i=0;i<35;i++)bubbles.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*3,s:.3+Math.random()*.8});
+ updateHUD();
 }
-
-function startGame() {
-  player = {
-    x: W / 2,
-    y: H / 2,
-    r: 14,
-    speed: 220
-  };
-
-  fish = Array.from({length: 15}, newFish);
-  score = 0;
-  running = true;
-  target = null;
-  spawnTimer = 0;
-  lastTime = performance.now();
-
-  message.classList.add("hidden");
-  requestAnimationFrame(loop);
+function updateHUD(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("life").textContent=life;
 }
-
-function drawFish(x, y, r, color, dir = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(dir, 1);
-
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.7, 0);
-  ctx.lineTo(-r * 1.6, -r * 0.8);
-  ctx.lineTo(-r * 1.6, r * 0.8);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r, r * 0.68, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "white";
-  ctx.beginPath();
-  ctx.arc(r * 0.5, -r * 0.15, r * 0.16, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#102b40";
-  ctx.beginPath();
-  ctx.arc(r * 0.55, -r * 0.15, r * 0.08, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
+function star(x,y,r,rotation,color){
+ ctx.save();ctx.translate(x,y);ctx.rotate(rotation);
+ ctx.beginPath();
+ for(let i=0;i<10;i++){
+  let a=i*Math.PI/5-Math.PI/2;
+  let rad=i%2===0?r:r*.42;
+  let px=Math.cos(a)*rad,py=Math.sin(a)*rad;
+  if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+ }
+ ctx.closePath();ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=20;ctx.fill();
+ ctx.strokeStyle="#d9ffff";ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
 }
-
-function drawBackground() {
-  const gradient = ctx.createLinearGradient(0, 0, 0, H);
-  gradient.addColorStop(0, "#087eaa");
-  gradient.addColorStop(1, "#001b35");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.fillStyle = "#ffffff22";
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 83) % W;
-    const y = (i * 137) % H;
-    ctx.beginPath();
-    ctx.arc(x, y, 3, 0, Math.PI * 2);
-    ctx.fill();
+function drawBackground(){
+ let g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,"#063b65");g.addColorStop(.45,"#06264a");g.addColorStop(1,"#01091e");
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // แสงจากผิวน้ำ
+ for(let i=0;i<5;i++){
+  ctx.beginPath();ctx.moveTo(W*(.12+i*.2),0);
+  ctx.lineTo(W*(.02+i*.2),H*.7);ctx.lineTo(W*(.12+i*.2),H*.7);
+  ctx.closePath();ctx.fillStyle="#7deeff08";ctx.fill();
+ }
+ // พื้นทะเล
+ ctx.fillStyle="#06172b";ctx.fillRect(0,H-35,W,35);
+ for(let i=0;i<10;i++){
+  let x=i*W/9;
+  ctx.strokeStyle=i%2?"#11a9a7":"#8c66c7";
+  ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,H-30);
+  ctx.quadraticCurveTo(x-15,H-65,x+Math.sin(frame*.02+i)*15,H-85);
+  ctx.stroke();
+ }
+}
+function drawBubble(b){
+ ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
+ ctx.strokeStyle="#a8edff88";ctx.lineWidth=1;ctx.stroke();
+}
+function drawCrystal(c){
+ ctx.save();ctx.translate(c.x,c.y);ctx.rotate(Math.sin(frame*.04+c.x)*.15);
+ ctx.shadowColor="#65f5ff";ctx.shadowBlur=18;
+ ctx.fillStyle="#7af7ff";ctx.beginPath();
+ ctx.moveTo(0,-12);ctx.lineTo(8,-2);ctx.lineTo(4,12);ctx.lineTo(-5,12);ctx.lineTo(-9,-2);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#e3ffff";ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(1,8);ctx.lineTo(-5,12);ctx.lineTo(-9,-2);ctx.closePath();ctx.fill();
+ ctx.restore();
+}
+function drawUrchin(u){
+ ctx.save();ctx.translate(u.x,u.y);ctx.rotate(frame*.006);
+ for(let i=0;i<12;i++){
+  let a=i*Math.PI/6;
+  ctx.strokeStyle="#d8a5ff";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(Math.cos(a)*9,Math.sin(a)*9);
+  ctx.lineTo(Math.cos(a)*23,Math.sin(a)*23);ctx.stroke();
+ }
+ ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);
+ ctx.fillStyle="#9258c9";ctx.shadowColor="#c17aff";ctx.shadowBlur=12;ctx.fill();
+ ctx.restore();
+}
+function drawShark(s){
+ ctx.save();ctx.translate(s.x,s.y);ctx.scale(s.dir,1);
+ ctx.fillStyle="#879daf";ctx.shadowColor="#55b9e9";ctx.shadowBlur=12;
+ ctx.beginPath();ctx.moveTo(-32,0);ctx.lineTo(-48,-12);ctx.lineTo(-44,5);ctx.lineTo(-30,9);
+ ctx.lineTo(-10,13);ctx.lineTo(0,20);ctx.lineTo(9,12);ctx.lineTo(30,8);
+ ctx.lineTo(45,0);ctx.lineTo(30,-7);ctx.lineTo(12,-12);ctx.lineTo(0,-22);
+ ctx.lineTo(-8,-12);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#182d48";ctx.beginPath();ctx.moveTo(-3,-13);ctx.lineTo(4,-31);ctx.lineTo(13,-11);ctx.fill();
+ ctx.fillStyle="white";ctx.beginPath();ctx.arc(22,-3,3,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function drawPlayer(){
+ star(player.x,player.y,player.r,Math.sin(frame*.04)*.1,"#ffbd69");
+ // จุดกลางปลาดาว
+ ctx.beginPath();ctx.arc(player.x,player.y,5,0,Math.PI*2);
+ ctx.fillStyle="#fff0ba";ctx.fill();
+ ctx.strokeStyle="#ffe6a8";ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(player.x,player.y,player.r+5,0,Math.PI*2);ctx.stroke();
+}
+function spawn(){
+ if(frame%85===0)crystals.push({x:30+Math.random()*(W-60),y:-20});
+ if(frame%170===0)urchins.push({x:30+Math.random()*(W-60),y:-25});
+ if(frame%240===0)sharks.push({x:Math.random()<.5?-60:W+60,y:80+Math.random()*(H*.65),dir:Math.random()<.5?1:-1});
+}
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function update(){
+ frame++;spawn();
+ player.x+=(target.x-player.x)*.09;
+ player.y+=(target.y-player.y)*.09;
+ player.x=Math.max(25,Math.min(W-25,player.x));
+ player.y=Math.max(60,Math.min(H-35,player.y));
+ if(player.inv>0)player.inv--;
+ bubbles.forEach(b=>{b.y-=b.s;if(b.y<0){b.y=H;b.x=Math.random()*W}});
+ crystals.forEach(c=>c.y+=1.3);
+ urchins.forEach(u=>u.y+=.8);
+ sharks.forEach(s=>s.x+=s.dir*2.1);
+ crystals=crystals.filter(c=>{
+  if(distance(player,c)<player.r+15){score+=10;updateHUD();return false}
+  return c.y<H+20;
+ });
+ urchins.forEach(u=>{
+  if(!u.hit&&distance(player,u)<player.r+15&&player.inv===0){
+   life--;player.inv=90;u.hit=true;updateHUD();
   }
-}
-
-function endGame() {
-  running = false;
-  message.classList.remove("hidden");
-  message.querySelector("h1").textContent = "GAME OVER";
-  message.querySelector("p").textContent =
-    "Your final score: " + score;
-  startButton.textContent = "PLAY AGAIN";
-}
-
-function update(dt) {
-  if (target) {
-    const dx = target.x - player.x;
-    const dy = target.y - player.y;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist > 3) {
-      const move = Math.min(player.speed * dt, dist);
-      player.x += dx / dist * move;
-      player.y += dy / dist * move;
-    }
+ });
+ sharks.forEach(s=>{
+  if(!s.hit&&distance(player,s)<player.r+35&&player.inv===0){
+   life--;player.inv=90;s.hit=true;updateHUD();
   }
-
-  player.x = Math.max(player.r, Math.min(W-player.r, player.x));
-  player.y = Math.max(player.r, Math.min(H-player.r, player.y));
-
-  spawnTimer += dt;
-  if (spawnTimer > 1.5 && fish.length < 25) {
-    fish.push(newFish());
-    spawnTimer = 0;
-  }
-
-  for (let i = fish.length - 1; i >= 0; i--) {
-    const f = fish[i];
-
-    f.x += f.speed * f.dir * dt;
-
-    if (f.x < -60) f.x = W + 50;
-    if (f.x > W + 60) f.x = -50;
-
-    const dist = Math.hypot(
-      player.x - f.x,
-      player.y - f.y
-    );
-
-    if (dist < player.r + f.r * 0.7) {
-      if (player.r > f.r * 1.15) {
-        score += Math.round(f.r);
-        player.r += 0.6;
-        fish.splice(i, 1);
-      } else if (f.r > player.r * 1.15) {
-        endGame();
-        return;
-      }
-    }
-  }
-
-  scoreText.textContent = score;
-  sizeText.textContent = Math.floor(player.r / 14 * 10) / 10;
+ });
+ urchins=urchins.filter(u=>u.y<H+40);
+ sharks=sharks.filter(s=>s.x>-100&&s.x<W+100);
+ if(life<=0)endGame();
 }
-
-function draw() {
-  drawBackground();
-
-  fish.forEach(f => {
-    drawFish(f.x, f.y, f.r, f.color, f.dir);
-  });
-
-  drawFish(player.x, player.y, player.r, "#ffe45c", 1);
+function draw(){
+ drawBackground();
+ bubbles.forEach(drawBubble);
+ crystals.forEach(drawCrystal);
+ urchins.forEach(drawUrchin);
+ sharks.forEach(drawShark);
+ if(player.inv===0||Math.floor(frame/7)%2===0)drawPlayer();
 }
-
-function loop(time) {
-  if (!running) return;
-
-  const dt = Math.min((time - lastTime) / 1000, 0.04);
-  lastTime = time;
-
-  update(dt);
-  draw();
-
-  if (running) requestAnimationFrame(loop);
+function loop(){
+ if(!running)return;
+ update();draw();requestAnimationFrame(loop);
 }
-
-function setTarget(e) {
-  const rect = canvas.getBoundingClientRect();
-  target = {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
-  };
+function endGame(){
+ running=false;
+ document.getElementById("heading").textContent="EXPEDITION ENDED";
+ document.getElementById("message").innerHTML="เก็บคริสตัลได้ "+score+" คะแนน<br>พร้อมออกสำรวจอีกครั้งหรือยัง?";
+ document.getElementById("start").textContent="เล่นอีกครั้ง";
+ document.getElementById("overlay").style.display="flex";
 }
-
-canvas.addEventListener("pointerdown", setTarget);
-canvas.addEventListener("pointermove", e => {
-  if (e.buttons || e.pointerType === "touch") setTarget(e);
-});
-
-startButton.addEventListener("click", startGame);
-
-drawBackground();
+function startGame(){
+ reset();target={x:W/2,y:H*.65};running=true;
+ document.getElementById("overlay").style.display="none";
+ loop();
+}
+canvas.addEventListener("pointerdown",e=>{target={x:e.clientX,y:e.clientY}});
+canvas.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")target={x:e.clientX,y:e.clientY}});
+document.getElementById("start").onclick=startGame;
+reset();draw();
 </script>
 </body>
 </html>

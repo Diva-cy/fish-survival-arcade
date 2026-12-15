@@ -3,20 +3,27 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abyssal Wonders</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#020d22;color:white;font-family:Arial,sans-serif;overflow:hidden}
+body{margin:0;background:#031329;color:white;font-family:Arial,sans-serif;overflow:hidden}
 canvas{display:block;width:100vw;height:100dvh;touch-action:none}
-#hud{position:fixed;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;font-size:14px;text-shadow:0 2px 8px #000}
-.panel{background:#071d38bb;border:1px solid #70eaff66;padding:10px 14px;border-radius:14px}
-#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#020b20bb;text-align:center;padding:25px}
-#box{max-width:380px;background:#082344eF;border:1px solid #7cecff66;border-radius:25px;padding:28px;box-shadow:0 0 50px #00cfff33}
-h1{color:#9af4ff;margin:0 0 10px;font-size:30px}
-p{line-height:1.6;color:#d0eaff}
-button{border:0;border-radius:30px;background:linear-gradient(90deg,#16b9d8,#7966ff);color:white;font-size:17px;font-weight:bold;padding:13px 30px}
-.small{font-size:12px;color:#9fc9e8}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:none;justify-content:space-between;pointer-events:none;font-size:13px}
+.panel{background:#071d38dd;border:1px solid #70eaff66;padding:9px 12px;border-radius:14px}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#020b20d9;padding:15px;overflow:auto}
+#box{width:min(440px,100%);text-align:center;background:#082344f2;border:1px solid #7cecff77;border-radius:24px;padding:22px;box-shadow:0 0 50px #00cfff33}
+h1{color:#a5f5ff;font-size:27px;margin:0 0 8px}
+p{color:#cceaff;line-height:1.5;font-size:14px}
+#characters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.character{border:1px solid #75dff966;border-radius:16px;padding:12px 5px;background:#102f50;cursor:pointer}
+.character.selected{border:2px solid #8fffff;background:#165078;box-shadow:0 0 20px #38dfff55}
+.creature{font-size:43px;display:block;margin-bottom:5px}
+.name{font-weight:bold;color:#b9f7ff}
+.desc{font-size:11px;color:#b5d5e9;margin-top:5px}
+button{border:0;border-radius:30px;background:linear-gradient(90deg,#16b9d8,#7966ff);color:white;font-size:16px;font-weight:bold;padding:13px 30px;cursor:pointer}
+#ability{font-size:12px;color:#9ceaff;min-height:18px}
+.small{font-size:11px;color:#9fc9e8}
 </style>
 </head>
 <body>
@@ -24,174 +31,225 @@ button{border:0;border-radius:30px;background:linear-gradient(90deg,#16b9d8,#796
 <div id="hud">
  <div class="panel">✦ CRYSTALS: <span id="score">0</span></div>
  <div class="panel">♡ ENERGY: <span id="life">3</span></div>
+ <div class="panel" id="hero">⭐ STELLA</div>
 </div>
 <div id="overlay">
  <div id="box">
-  <h1 id="heading">ABYSSAL WONDERS</h1>
-  <p id="message">ออกสำรวจโลกใต้สมุทรลึกลับ<br>เก็บคริสตัลเรืองแสงและหลบหลีกสัตว์ทะเลอันตราย</p>
+  <h1>ABYSSAL WONDERS</h1>
+  <p id="message">Choose your ocean companion<br>เลือกสิ่งมีชีวิตที่จะร่วมออกสำรวจโลกใต้สมุทร</p>
+  <div id="characters">
+   <div class="character selected" data-id="star">
+    <span class="creature">⭐</span><div class="name">STELLA</div>
+    <div class="desc">ปลาดาว · เคลื่อนที่เร็ว</div>
+   </div>
+   <div class="character" data-id="urchin">
+    <span class="creature">🦔</span><div class="name">SPIKE</div>
+    <div class="desc">เม่นทะเล · ป้องกันดี</div>
+   </div>
+   <div class="character" data-id="shark">
+    <span class="creature">🦈</span><div class="name">HAMMER</div>
+    <div class="desc">ฉลามหัวค้อน · ทนทาน</div>
+   </div>
+   <div class="character" data-id="jelly">
+    <span class="creature">🪼</span><div class="name">LUMI</div>
+    <div class="desc">แมงกะพรุน · พลิ้วไหว</div>
+   </div>
+  </div>
+  <div id="ability">✧ ความสามารถ: เคลื่อนที่เร็ว</div>
+  <br>
   <button id="start">เริ่มสำรวจ</button>
-  <p class="small">ลากนิ้วเพื่อบังคับปลาดาว</p>
+  <p class="small">ลากนิ้วบนหน้าจอเพื่อบังคับตัวละคร</p>
  </div>
 </div>
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-let W,H,player,crystals,urchins,sharks,bubbles,score,life,running,frame;
+let W,H,D=1,frame=0,score=0,life=3,running=false;
+let player,crystals=[],hazards=[],sharks=[],bubbles=[];
+let selected="star";
+let target={x:innerWidth/2,y:innerHeight*.65};
+const heroes={
+ star:{name:"STELLA",emoji:"⭐",speed:.12,life:3,r:22,color:"#ffc66e",ability:"เคลื่อนที่เร็ว"},
+ urchin:{name:"SPIKE",emoji:"🦔",speed:.085,life:4,r:25,color:"#c58aff",ability:"พลังชีวิตเพิ่ม 1 หน่วย"},
+ shark:{name:"HAMMER",emoji:"🦈",speed:.095,life:4,r:27,color:"#8db9d2",ability:"ทนทานและตัวใหญ่"},
+ jelly:{name:"LUMI",emoji:"🪼",speed:.11,life:3,r:22,color:"#7ceaff",ability:"เคลื่อนที่นุ่มนวล"}
+};
 function resize(){
- W=canvas.width=innerWidth*devicePixelRatio;
- H=canvas.height=innerHeight*devicePixelRatio;
- ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ D=Math.min(devicePixelRatio||1,2);
+ canvas.width=innerWidth*D;canvas.height=innerHeight*D;
+ canvas.style.width=innerWidth+"px";canvas.style.height=innerHeight+"px";
+ ctx.setTransform(D,0,0,D,0,0);
  W=innerWidth;H=innerHeight;
 }
 addEventListener("resize",resize);resize();
-
-let target={x:W/2,y:H/2};
+document.querySelectorAll(".character").forEach(el=>{
+ el.onclick=()=>{
+  selected=el.dataset.id;
+  document.querySelectorAll(".character").forEach(c=>c.classList.toggle("selected",c===el));
+  document.getElementById("ability").textContent="✧ ความสามารถ: "+heroes[selected].ability;
+ };
+});
 function reset(){
- score=0;life=3;frame=0;
- player={x:W/2,y:H*.65,r:22,inv:0};
- crystals=[];urchins=[];sharks=[];bubbles=[];
- for(let i=0;i<35;i++)bubbles.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*3,s:.3+Math.random()*.8});
+ frame=0;score=0;life=heroes[selected].life;
+ player={x:W/2,y:H*.65,r:heroes[selected].r,inv:0};
+ crystals=[];hazards=[];sharks=[];
+ bubbles=Array.from({length:38},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*3,s:.3+Math.random()}));
  updateHUD();
 }
 function updateHUD(){
  document.getElementById("score").textContent=score;
  document.getElementById("life").textContent=life;
+ document.getElementById("hero").textContent=heroes[selected].emoji+" "+heroes[selected].name;
 }
-function star(x,y,r,rotation,color){
- ctx.save();ctx.translate(x,y);ctx.rotate(rotation);
- ctx.beginPath();
- for(let i=0;i<10;i++){
-  let a=i*Math.PI/5-Math.PI/2;
-  let rad=i%2===0?r:r*.42;
-  let px=Math.cos(a)*rad,py=Math.sin(a)*rad;
-  if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
- }
- ctx.closePath();ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=20;ctx.fill();
- ctx.strokeStyle="#d9ffff";ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
-}
-function drawBackground(){
+function background(){
  let g=ctx.createLinearGradient(0,0,0,H);
- g.addColorStop(0,"#063b65");g.addColorStop(.45,"#06264a");g.addColorStop(1,"#01091e");
+ g.addColorStop(0,"#075078");g.addColorStop(.5,"#052b4d");g.addColorStop(1,"#01091d");
  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- // แสงจากผิวน้ำ
- for(let i=0;i<5;i++){
-  ctx.beginPath();ctx.moveTo(W*(.12+i*.2),0);
-  ctx.lineTo(W*(.02+i*.2),H*.7);ctx.lineTo(W*(.12+i*.2),H*.7);
-  ctx.closePath();ctx.fillStyle="#7deeff08";ctx.fill();
+ for(let i=0;i<6;i++){
+  let x=W*(i/5);
+  ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x-70,H*.65);ctx.lineTo(x+80,H*.65);
+  ctx.fillStyle="#9ef6ff09";ctx.fill();
  }
- // พื้นทะเล
- ctx.fillStyle="#06172b";ctx.fillRect(0,H-35,W,35);
- for(let i=0;i<10;i++){
-  let x=i*W/9;
-  ctx.strokeStyle=i%2?"#11a9a7":"#8c66c7";
-  ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,H-30);
-  ctx.quadraticCurveTo(x-15,H-65,x+Math.sin(frame*.02+i)*15,H-85);
+ ctx.fillStyle="#07192d";ctx.fillRect(0,H-35,W,35);
+ for(let i=0;i<13;i++){
+  let x=i*W/12;
+  ctx.strokeStyle=i%2?"#19b8ae":"#9b69cc";ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(x,H-28);
+  ctx.quadraticCurveTo(x-15,H-55,x+Math.sin(frame*.02+i)*15,H-82);
   ctx.stroke();
  }
 }
-function drawBubble(b){
- ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
- ctx.strokeStyle="#a8edff88";ctx.lineWidth=1;ctx.stroke();
+function star(x,y,r,rot,color){
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+ ctx.beginPath();
+ for(let i=0;i<10;i++){
+  let a=i*Math.PI/5-Math.PI/2;
+  let z=i%2===0?r:r*.42;
+  if(!i)ctx.moveTo(Math.cos(a)*z,Math.sin(a)*z);
+  else ctx.lineTo(Math.cos(a)*z,Math.sin(a)*z);
+ }
+ ctx.closePath();ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=20;ctx.fill();
+ ctx.strokeStyle="#e4ffff";ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+}
+function drawPlayer(){
+ let h=heroes[selected],x=player.x,y=player.y,r=player.r;
+ ctx.save();
+ ctx.shadowColor=h.color;ctx.shadowBlur=22;
+ if(selected==="star")star(x,y,r,Math.sin(frame*.04)*.1,h.color);
+ if(selected==="urchin"){
+  for(let i=0;i<14;i++){
+   let a=i*Math.PI/7;
+   ctx.strokeStyle="#d9b5ff";ctx.lineWidth=3;
+   ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r*.4,y+Math.sin(a)*r*.4);
+   ctx.lineTo(x+Math.cos(a)*r*1.2,y+Math.sin(a)*r*1.2);ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(x,y,r*.65,0,Math.PI*2);ctx.fillStyle=h.color;ctx.fill();
+ }
+ if(selected==="shark"){
+  ctx.translate(x,y);
+  ctx.fillStyle=h.color;ctx.beginPath();
+  ctx.moveTo(-r,-5);ctx.lineTo(-r*1.5,-r*.5);ctx.lineTo(-r*1.4,r*.4);
+  ctx.lineTo(-r*.5,r*.4);ctx.lineTo(0,r*.8);ctx.lineTo(r*.4,r*.35);
+  ctx.lineTo(r*1.3,0);ctx.lineTo(r*.4,-r*.5);ctx.lineTo(0,-r);ctx.lineTo(-r*.3,-r*.5);ctx.closePath();ctx.fill();
+  ctx.fillStyle="white";ctx.beginPath();ctx.arc(r*.7,-5,2.5,0,7);ctx.fill();
+ }
+ if(selected==="jelly"){
+  ctx.fillStyle=h.color;ctx.beginPath();ctx.arc(x,y-5,r*.8,Math.PI,0);ctx.lineTo(x+r*.8,y+5);
+  ctx.quadraticCurveTo(x+r*.4,y+13,x,y+5);ctx.quadraticCurveTo(x-r*.4,y+13,x-r*.8,y+5);ctx.fill();
+  for(let i=-1;i<=1;i++){
+   ctx.strokeStyle="#9cfaff";ctx.lineWidth=3;ctx.beginPath();
+   ctx.moveTo(x+i*9,y+5);ctx.quadraticCurveTo(x+i*12,y+18,x+i*8,y+27);ctx.stroke();
+  }
+ }
+ ctx.restore();
+ if(player.inv>0&&Math.floor(frame/6)%2===0)return;
 }
 function drawCrystal(c){
  ctx.save();ctx.translate(c.x,c.y);ctx.rotate(Math.sin(frame*.04+c.x)*.15);
  ctx.shadowColor="#65f5ff";ctx.shadowBlur=18;
  ctx.fillStyle="#7af7ff";ctx.beginPath();
  ctx.moveTo(0,-12);ctx.lineTo(8,-2);ctx.lineTo(4,12);ctx.lineTo(-5,12);ctx.lineTo(-9,-2);ctx.closePath();ctx.fill();
- ctx.fillStyle="#e3ffff";ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(1,8);ctx.lineTo(-5,12);ctx.lineTo(-9,-2);ctx.closePath();ctx.fill();
  ctx.restore();
 }
 function drawUrchin(u){
  ctx.save();ctx.translate(u.x,u.y);ctx.rotate(frame*.006);
  for(let i=0;i<12;i++){
-  let a=i*Math.PI/6;
-  ctx.strokeStyle="#d8a5ff";ctx.lineWidth=3;
+  let a=i*Math.PI/6;ctx.strokeStyle="#d8a5ff";ctx.lineWidth=3;
   ctx.beginPath();ctx.moveTo(Math.cos(a)*9,Math.sin(a)*9);
   ctx.lineTo(Math.cos(a)*23,Math.sin(a)*23);ctx.stroke();
  }
- ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);
- ctx.fillStyle="#9258c9";ctx.shadowColor="#c17aff";ctx.shadowBlur=12;ctx.fill();
- ctx.restore();
+ ctx.beginPath();ctx.arc(0,0,11,0,7);ctx.fillStyle="#9258c9";ctx.fill();ctx.restore();
 }
 function drawShark(s){
  ctx.save();ctx.translate(s.x,s.y);ctx.scale(s.dir,1);
  ctx.fillStyle="#879daf";ctx.shadowColor="#55b9e9";ctx.shadowBlur=12;
- ctx.beginPath();ctx.moveTo(-32,0);ctx.lineTo(-48,-12);ctx.lineTo(-44,5);ctx.lineTo(-30,9);
+ ctx.beginPath();ctx.moveTo(-32,0);ctx.lineTo(-48,-12);ctx.lineTo(-44,5);
  ctx.lineTo(-10,13);ctx.lineTo(0,20);ctx.lineTo(9,12);ctx.lineTo(30,8);
  ctx.lineTo(45,0);ctx.lineTo(30,-7);ctx.lineTo(12,-12);ctx.lineTo(0,-22);
  ctx.lineTo(-8,-12);ctx.closePath();ctx.fill();
- ctx.fillStyle="#182d48";ctx.beginPath();ctx.moveTo(-3,-13);ctx.lineTo(4,-31);ctx.lineTo(13,-11);ctx.fill();
- ctx.fillStyle="white";ctx.beginPath();ctx.arc(22,-3,3,0,Math.PI*2);ctx.fill();
- ctx.restore();
-}
-function drawPlayer(){
- star(player.x,player.y,player.r,Math.sin(frame*.04)*.1,"#ffbd69");
- // จุดกลางปลาดาว
- ctx.beginPath();ctx.arc(player.x,player.y,5,0,Math.PI*2);
- ctx.fillStyle="#fff0ba";ctx.fill();
- ctx.strokeStyle="#ffe6a8";ctx.lineWidth=2;
- ctx.beginPath();ctx.arc(player.x,player.y,player.r+5,0,Math.PI*2);ctx.stroke();
-}
-function spawn(){
- if(frame%85===0)crystals.push({x:30+Math.random()*(W-60),y:-20});
- if(frame%170===0)urchins.push({x:30+Math.random()*(W-60),y:-25});
- if(frame%240===0)sharks.push({x:Math.random()<.5?-60:W+60,y:80+Math.random()*(H*.65),dir:Math.random()<.5?1:-1});
+ ctx.fillStyle="white";ctx.beginPath();ctx.arc(22,-3,3,0,7);ctx.fill();ctx.restore();
 }
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function spawn(){
+ if(frame%85===0)crystals.push({x:25+Math.random()*(W-50),y:-20});
+ if(frame%170===0)hazards.push({x:25+Math.random()*(W-50),y:-25,hit:false});
+ if(frame%240===0){
+  let dir=Math.random()<.5?1:-1;
+  sharks.push({x:dir===1?-60:W+60,y:80+Math.random()*H*.6,dir,hit:false});
+ }
+}
 function update(){
  frame++;spawn();
- player.x+=(target.x-player.x)*.09;
- player.y+=(target.y-player.y)*.09;
+ let h=heroes[selected];
+ player.x+=(target.x-player.x)*h.speed;
+ player.y+=(target.y-player.y)*h.speed;
  player.x=Math.max(25,Math.min(W-25,player.x));
- player.y=Math.max(60,Math.min(H-35,player.y));
+ player.y=Math.max(65,Math.min(H-35,player.y));
  if(player.inv>0)player.inv--;
  bubbles.forEach(b=>{b.y-=b.s;if(b.y<0){b.y=H;b.x=Math.random()*W}});
  crystals.forEach(c=>c.y+=1.3);
- urchins.forEach(u=>u.y+=.8);
+ hazards.forEach(u=>u.y+=.8);
  sharks.forEach(s=>s.x+=s.dir*2.1);
  crystals=crystals.filter(c=>{
-  if(distance(player,c)<player.r+15){score+=10;updateHUD();return false}
+  if(distance(player,c)<player.r+14){score+=10;updateHUD();return false}
   return c.y<H+20;
  });
- urchins.forEach(u=>{
-  if(!u.hit&&distance(player,u)<player.r+15&&player.inv===0){
-   life--;player.inv=90;u.hit=true;updateHUD();
+ function hit(obj,r){
+  if(!obj.hit&&distance(player,obj)<player.r+r&&player.inv===0){
+   life--;player.inv=90;obj.hit=true;updateHUD();
   }
- });
- sharks.forEach(s=>{
-  if(!s.hit&&distance(player,s)<player.r+35&&player.inv===0){
-   life--;player.inv=90;s.hit=true;updateHUD();
-  }
- });
- urchins=urchins.filter(u=>u.y<H+40);
+ }
+ hazards.forEach(u=>hit(u,14));sharks.forEach(s=>hit(s,30));
+ hazards=hazards.filter(u=>u.y<H+40);
  sharks=sharks.filter(s=>s.x>-100&&s.x<W+100);
  if(life<=0)endGame();
 }
 function draw(){
- drawBackground();
- bubbles.forEach(drawBubble);
- crystals.forEach(drawCrystal);
- urchins.forEach(drawUrchin);
- sharks.forEach(drawShark);
+ background();
+ bubbles.forEach(b=>{
+  ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);
+  ctx.strokeStyle="#a8edff88";ctx.stroke();
+ });
+ crystals.forEach(drawCrystal);hazards.forEach(drawUrchin);sharks.forEach(drawShark);
  if(player.inv===0||Math.floor(frame/7)%2===0)drawPlayer();
 }
-function loop(){
- if(!running)return;
- update();draw();requestAnimationFrame(loop);
-}
+function loop(){if(!running)return;update();draw();if(running)requestAnimationFrame(loop)}
 function endGame(){
  running=false;
- document.getElementById("heading").textContent="EXPEDITION ENDED";
- document.getElementById("message").innerHTML="เก็บคริสตัลได้ "+score+" คะแนน<br>พร้อมออกสำรวจอีกครั้งหรือยัง?";
+ document.getElementById("hud").style.display="none";
+ document.getElementById("heading");
+ document.querySelector("#box h1").textContent="EXPEDITION ENDED";
+ document.getElementById("message").innerHTML="เก็บคริสตัลได้ "+score+" คะแนน<br>เลือกตัวละครแล้วออกสำรวจอีกครั้ง!";
  document.getElementById("start").textContent="เล่นอีกครั้ง";
  document.getElementById("overlay").style.display="flex";
 }
 function startGame(){
  reset();target={x:W/2,y:H*.65};running=true;
+ document.getElementById("hud").style.display="flex";
  document.getElementById("overlay").style.display="none";
  loop();
 }
-canvas.addEventListener("pointerdown",e=>{target={x:e.clientX,y:e.clientY}});
+canvas.addEventListener("pointerdown",e=>target={x:e.clientX,y:e.clientY});
 canvas.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")target={x:e.clientX,y:e.clientY}});
 document.getElementById("start").onclick=startGame;
 reset();draw();
